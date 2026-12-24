@@ -1,0 +1,5 @@
+{"manifest_version":3,"name":"ثبت آگهی دیوار در اسپرلوس","version":"1.0",
+"permissions":["storage"],"host_permissions":["https://amlaksperlos.ir/*"],
+"background":{"service_worker":"background.js"},
+"options_page":"options.html",
+"content_scripts":[{"matches":["https://divar.ir/*"],"js":["parse.js","content.js"]}]}

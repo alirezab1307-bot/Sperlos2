@@ -1,0 +1,37 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>آگهی‌های دیوار</title>
+<style>body{font-family:Tahoma,sans-serif;background:#f3f4f6;margin:0;padding:12px;color:#111;line-height:1.8}.c{background:#fff;border-radius:12px;padding:12px;margin:10px 0}button,select,textarea,input{font:inherit;padding:5px 10px;margin:3px;border-radius:8px;border:1px solid #ccc}textarea{width:95%}.d{white-space:pre-wrap;color:#444}table{width:100%;border-collapse:collapse}td,th{border:1px solid #ddd;padding:4px;text-align:center}</style></head><body>
+<h3>آگهی‌های دیوار <a href="/panel">بازگشت به پنل</a></h3>
+<div><select id="deal"><option value="">فروش و رهن</option><option value="sale">فروش</option><option value="rent">رهن و اجاره</option></select>
+<select id="type"><option value="">همه ملک‌ها</option></select><select id="st"><option value="0">پیگیری‌نشده</option><option value="1">پیگیری‌شده</option></select></div>
+<div id="manage"></div><div id="list"></div>
+<script>
+const T={apartment:'آپارتمان',villa:'ویلایی',office:'اداری/تجاری',presale:'پیش‌فروش',garden:'باغ و زمین'},D={sale:'فروش',rent:'رهن و اجاره'};
+const L={area:'متراژ',totalArea:'زمین',buildingArea:'زیربنا',yearBuilt:'سال ساخت',bedrooms:'خواب',floor:'طبقه',elevator:'آسانسور',parking:'پارکینگ',storage:'انباری',balcony:'بالکن',totalPrice:'قیمت کل',rahnPrice:'رهن',ejarePrice:'اجاره',neighborhood:'محله'};
+const SMS={sent:'ارسال شد',failed:'ناموفق',not_configured:'پنل پیامک تنظیم نشده',opted_out:'لغو کرده',already_sent:'قبلاً ارسال شده'};
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let data;
+for(const k in T)$('type').add(new Option(T[k],k));
+async function api(p,method='GET',body){const r=await fetch('/api/divar/'+p,{method,headers:{Authorization:'Bearer '+localStorage.getItem('sl_token'),'Content-Type':'application/json'},body:body&&JSON.stringify(body)});const j=await r.json();if(!r.ok){alert(r.status==401?'ابتدا در /panel وارد شوید':'خطا: '+j.error);throw j}return j}
+async function load(){data=await api('ads');draw();if(data.admin)manage()}
+function draw(){
+ const list=data.ads.filter(a=>(!$('deal').value||a.dealType==$('deal').value)&&(!$('type').value||a.propType==$('type').value)&&+a.followed==$('st').value);
+ $('list').innerHTML=list.map(a=>`<div class="c"><b>${esc(a.title)}</b><div>${D[a.dealType]} · ${T[a.propType]} · ${esc(a.agentName)}</div>
+ <div>${Object.keys(L).filter(k=>a[k]).map(k=>L[k]+': '+esc(typeof a[k]=='number'&&k!='yearBuilt'?a[k].toLocaleString('fa-IR'):a[k])).join(' | ')}</div>
+ <div class="d">${esc(a.description)}</div>
+ <div>${a.ownerPhone?`<a href="tel:${esc(a.ownerPhone)}">📞 ${esc(a.ownerPhone)}</a>`:'بدون شماره'} · <a href="${esc(a.url)}" target="_blank" rel="noopener">آگهی</a>${a.sms?' · پیامک: '+SMS[a.sms]:''}</div>
+ ${a.followed?`<div>✅ ${esc(a.followedBy)} — ${esc(a.followType)} — ${new Date(a.followedAt).toLocaleString('fa-IR')} ${esc(a.followNote)}</div>`:`<button onclick="follow('${a.id}','call')">تماس گرفتم</button><button onclick="follow('${a.id}','view')">آگهی را دیدم</button>`}
+ ${data.admin?`<select onchange="act('${a.id}','assign',{agentId:this.value})"><option>ارسال به مشاور…</option>${data.agents.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select>${a.transferred?' در فایل‌های دفتر':`<button onclick="act('${a.id}','transfer')">انتقال به فایل دفتر</button>`}`:''}</div>`).join('')||'<div class="c">موردی نیست</div>';
+}
+function manage(){const c=data.config,g=data.agents;
+ $('manage').innerHTML=`<details class="c"><summary>داشبورد مدیر</summary>
+ <table><tr><th>مشاور</th><th>کل</th><th>پیگیری</th><th>مانده</th><th>محروم</th></tr>${g.map(a=>{const m=data.ads.filter(x=>x.agentId==a.id),f=m.filter(x=>x.followed).length;return `<tr><td>${esc(a.name)}</td><td>${m.length}</td><td>${f}</td><td>${m.length-f}</td><td><input type="checkbox" class="bl" value="${esc(a.id)}" ${c.blocked.includes(a.id)?'checked':''}></td></tr>`}).join('')}</table>
+ <p>هر دسته برای چه کسانی برود؟ (هیچ‌کدام = همه)</p>
+ ${Object.keys(D).flatMap(d=>Object.keys(T).filter(t=>d=='sale'||!['presale','garden'].includes(t)).map(t=>`<div><b>${D[d]} ${T[t]}:</b> ${g.map(a=>`<label><input type="checkbox" class="rl" data-k="${d}:${t}" value="${esc(a.id)}" ${(c.rules[d+':'+t]||[]).includes(a.id)?'checked':''}>${esc(a.name)}</label>`).join(' ')}</div>`)).join('')}
+ <p><label><input type="checkbox" id="on" ${c.smsEnabled?'checked':''}>پیامک خودکار</label></p><textarea id="txt">${esc(c.smsText)}</textarea>
+ <p>شماره‌هایی که پیامک نمی‌خواهند (هر خط یکی)</p><textarea id="out">${esc(c.optOut.join('\n'))}</textarea><button onclick="save()">ذخیره</button></details>`}
+async function save(){const rules={};document.querySelectorAll('.rl:checked').forEach(e=>(rules[e.dataset.k]??=[]).push(e.value));
+ await api('config','PUT',{rules,blocked:[...document.querySelectorAll('.bl:checked')].map(e=>e.value),smsEnabled:$('on').checked,smsText:$('txt').value,optOut:$('out').value.split('\n')});load()}
+async function act(id,a,b={}){await api(`ads/${id}/${a}`,'POST',b);load()}
+function follow(id,type){act(id,'follow',{type,note:prompt('نتیجه (اختیاری):')||''})}
+['deal','type','st'].forEach(i=>$(i).onchange=draw);load();
+</script></body></html>
